@@ -1,6 +1,8 @@
 #pragma once
 #include "FileManager.h"
+#include "Parser.h"
 #include <err.h>
+#include <fcntl.h>
 #include <fstream>
 #include <iostream>
 #include <sched.h>
@@ -18,13 +20,18 @@
 
 using namespace std;
 
-class Executer {
-  string arg;
+struct RunArgs {
+  options opts;
+  const char *rootfs;
+  int fd = -1;
+  int sync_to_parent[2] = {-1, -1};
+  int sync_to_child[2] = {-1, -1};
+  vector<string> program_args;
+};
 
+class Executer {
+public:
+  static void execute(vector<string> prog_args, options opts);
   static int run_program(void *arg);
   static string find_program(string arg);
-
-public:
-  Executer(string a);
-  void execute();
 };
