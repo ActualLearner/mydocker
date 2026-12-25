@@ -1,33 +1,41 @@
 # MyDocker
 
-## Introduction
+A small Linux container runtime written in C++. It runs a program in its own namespaces and root filesystem, with optional CPU and memory limits, using the same kernel features Docker is built on.
 
-Started off with myshell, now we're making docker from scratch(no ai obv). MyDocker is container runtime that allows you to run executables inside their own "container". The project is made in C++ and uses underlying linux kernel features to implement docker features.
+## Commands
 
-## What it does
+| Command | What it does |
+|---|---|
+| `run <program> [args...]` | Run a program inside a container |
+| `run ... --cpu N` | Limit CPU usage to N% (0-100) |
+| `run ... --memory N` | Limit memory to N MB |
+| `run ... -d` | Save the output to `<pid>.txt` |
+| `list` | List containers |
+| `logs <pid>` | Show the saved output of a `-d` run |
+| `delete <pid>` | Kill a container and remove its files and cgroup |
+| `clear` | Remove all container records |
 
-A quick rundown of provided features:
+## Build and run
 
-1. List containers:
-   Allows listing and viewing the containers process id's, status, names, etc. Use `./main list` for this.
+Requires Linux with cgroup v2, `g++`, and root access (for `clone` namespaces, `chroot`, and cgroups).
 
-2. Run executables:
-   Specify the name of an executable to run. Use `./main run {executable}`
+```sh
+g++ -std=c++17 *.cpp -o main
 
-## Concepts Used
+# The container's root filesystem goes in ./rootfs, for example Alpine's minirootfs:
+mkdir rootfs && tar -xzf alpine-minirootfs-*.tar.gz -C rootfs
 
-- System Calls
-  Primary way of request kernel features. We typically use C functions to perform system calls.
+sudo ./main run ls /
+sudo ./main run sh -c "echo hello" --memory 64 --cpu 50 -d
+```
 
-- **Clone System Call**
-  Clone function in C performs a system call just like fork with the following exceptions:
-  - It immediately invokes the function passed to it inside the child process.
-  - Returns -1 on failure, and returns the pid to the parent on success. Nothing is returned to the child since the argument function is invoked in it immediately.
+## How it works
 
-  There's prolly more to it than this, use `man clone` in your cli for more information.
+- **`clone`** starts the child process in new PID, mount, and cgroup namespaces, so it gets its own view of process IDs, mounts, and cgroups.
+- **cgroup v2** applies the limits. The parent writes `memory.max` and `cpu.max`, then adds the child to the group.
+- **Pipes** keep the two in step. The child waits until the parent has applied the limits, so the program never runs without them being attempted first.
+- **`chroot`** makes `./rootfs` the container's root directory before the program is found and started with `execv`.
 
-- **Namespaces**:
+## Limits
 
-- **cgroups**
-
-- **chroot**
+There is no network namespace, image format, or layered filesystem, and `/proc` is not mounted inside the container.
